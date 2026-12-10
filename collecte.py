@@ -14,6 +14,7 @@ HISTORIQUE_JOURS, MAJ_JOURS, A_VENIR_JOURS = 4 * 365, 21, 14
 PG = os.getenv("DATABASE_URL")
 if PG:
     import psycopg2
+    from psycopg2.extras import execute_batch
     db, P = psycopg2.connect(PG), "%s"
 else:
     db, P = sqlite3.connect("ia_foot.db"), "?"
@@ -31,11 +32,19 @@ def creer_tables():
         statut TEXT, termine INTEGER, neutre INTEGER)""")
     db.commit()
 
-def upsert(table, ligne):
-    cols = list(ligne)
+def upsert(table, lignes):
+    if not lignes:
+        return
+    cols = list(lignes[0])
     maj = ", ".join(f"{c}=excluded.{c}" for c in cols if c != "id")
-    sql(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))}) "
-        f"ON CONFLICT (id) DO UPDATE SET {maj}", list(ligne.values()))
+    requete = (f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join([P] * len(cols))}) "
+               f"ON CONFLICT (id) DO UPDATE SET {maj}")
+    valeurs = [list(ligne.values()) for ligne in lignes]
+    cur = db.cursor()
+    if PG:
+        execute_batch(cur, requete, valeurs, page_size=500)
+    else:
+        cur.executemany(requete, valeurs)
 
 def telecharger(ligue, mois):
     for essai in range(3):
@@ -49,36 +58,38 @@ def telecharger(ligue, mois):
                 raise
             time.sleep(3 * (essai + 1))
 
-def enregistrer(ligue, ev):
+def preparer(ligue, ev, equipes, matchs):
     comp = ev["competitions"][0]
     camps = {c["homeAway"]: c for c in comp["competitors"]}
     dom, ext = camps["home"], camps["away"]
     statut = ev["status"]["type"]
     fini = bool(statut.get("completed"))
     for c in (dom, ext):
-        upsert("ia_equipes", {"id": c["team"]["id"], "nom": c["team"].get("displayName", "?")})
-    upsert("ia_matchs", {
+        equipes[c["team"]["id"]] = {"id": c["team"]["id"], "nom": c["team"].get("displayName", "?")}
+    matchs[ev["id"]] = {
         "id": ev["id"], "ligue": ligue, "coup_envoi": ev["date"],
         "dom_id": dom["team"]["id"], "ext_id": ext["team"]["id"],
         "buts_dom": int(dom["score"]) if fini else None,
         "buts_ext": int(ext["score"]) if fini else None,
         "statut": statut.get("name"), "termine": int(fini),
-        "neutre": int(bool(comp.get("neutralSite")))})
+        "neutre": int(bool(comp.get("neutralSite")))}
 
 def collecter(ligue):
     deja = sql("SELECT COUNT(*) FROM ia_matchs WHERE ligue=?", (ligue,)).fetchone()[0]
     debut = date.today() - timedelta(days=MAJ_JOURS if deja else HISTORIQUE_JOURS)
     limite = date.today() + timedelta(days=A_VENIR_JOURS)
-    total = 0
+    equipes, matchs = {}, {}
     mois = debut.replace(day=1)
     while mois <= limite:  # un mois à la fois : ESPN refuse les plages
         for ev in telecharger(ligue, f"{mois:%Y%m}"):
-            enregistrer(ligue, ev)
-            total += 1
+            preparer(ligue, ev, equipes, matchs)
         mois = (mois + timedelta(days=32)).replace(day=1)
         time.sleep(0.3)
+    upsert("ia_equipes", list(equipes.values()))
+    upsert("ia_matchs", list(matchs.values()))
+    total = len(matchs)
     db.commit()  # validé seulement si toute la ligue a réussi
-    print(f"{ligue}: {total} matchs" + ("  <-- AUCUN, à vérifier" if not total else ""))
+    print(f"{ligue}: {total} matchs" + ("  <-- AUCUN, à vérifier" if not total else ""), flush=True)
 
 if __name__ == "__main__":
     creer_tables()
@@ -89,7 +100,6 @@ if __name__ == "__main__":
         except Exception as e:
             db.rollback()
             echecs.append(ligue)
-            print(f"{ligue}: ECHEC ({type(e).__name__}: {e})")
+            print(f"{ligue}: ECHEC ({type(e).__name__}: {e})", flush=True)
     if echecs:
         sys.exit("Ligues en échec : " + ", ".join(echecs))
-

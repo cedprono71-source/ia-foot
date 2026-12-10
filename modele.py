@@ -23,13 +23,13 @@ def temps_reglementaire(m):
 
 def entrainer(matchs, jusqua):
     h = [m for m in matchs if m["date"] < jusqua and temps_reglementaire(m)]
-    vues = defaultdict(Counter)
-    for m in h:
-        if not m["ligue"].startswith("uefa."):
-            vues[m["dom"]][m["ligue"]] += 1
-            vues[m["ext"]][m["ligue"]] += 1
+    # division ACTUELLE de chaque club (gère montées et descentes)
+    actuelle = {}
+    for m in matchs:  # triés par date
+        if not m["ligue"].startswith("uefa.") and m["date"] < jusqua + timedelta(days=30):
+            actuelle[m["dom"]] = actuelle[m["ext"]] = m["ligue"]
     equipes = sorted({m[c] for m in h for c in ("dom", "ext")})
-    pays = {e: (vues[e].most_common(1)[0][0] if vues[e] else "autre") for e in equipes}
+    pays = {e: actuelle.get(e, "autre") for e in equipes}
     ie = {e: i for i, e in enumerate(equipes)}
     il = {l: i for i, l in enumerate(sorted(set(pays.values())))}
     ic = {c: i for i, c in enumerate(sorted({m["ligue"] for m in h}))}
@@ -170,4 +170,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

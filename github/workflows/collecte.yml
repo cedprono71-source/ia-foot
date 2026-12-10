@@ -15,4 +15,3 @@ jobs:
       - run: python collecte.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-

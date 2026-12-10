@@ -37,11 +37,11 @@ def upsert(table, ligne):
     sql(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))}) "
         f"ON CONFLICT (id) DO UPDATE SET {maj}", list(ligne.values()))
 
-def telecharger(ligue, debut, fin):
+def telecharger(ligue, mois):
     for essai in range(3):
         try:
             r = requests.get(URL.format(ligue), timeout=30, params={
-                "dates": f"{debut:%Y%m%d}-{fin:%Y%m%d}", "limit": 500})
+                "dates": mois, "limit": 500})
             r.raise_for_status()
             return r.json().get("events", [])
         except (requests.RequestException, ValueError):
@@ -70,12 +70,12 @@ def collecter(ligue):
     debut = date.today() - timedelta(days=MAJ_JOURS if deja else HISTORIQUE_JOURS)
     limite = date.today() + timedelta(days=A_VENIR_JOURS)
     total = 0
-    while debut <= limite:
-        fin = min(debut + timedelta(days=29), limite)
-        for ev in telecharger(ligue, debut, fin):
+    mois = debut.replace(day=1)
+    while mois <= limite:  # un mois à la fois : ESPN refuse les plages
+        for ev in telecharger(ligue, f"{mois:%Y%m}"):
             enregistrer(ligue, ev)
             total += 1
-        debut = fin + timedelta(days=1)
+        mois = (mois + timedelta(days=32)).replace(day=1)
         time.sleep(0.3)
     db.commit()  # validé seulement si toute la ligue a réussi
     print(f"{ligue}: {total} matchs" + ("  <-- AUCUN, à vérifier" if not total else ""))

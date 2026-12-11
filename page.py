@@ -1,4 +1,3 @@
-
 """Écrit public/index.html à partir de la base."""
 import json, os
 from datetime import datetime, timezone
@@ -25,23 +24,23 @@ button{flex:1;padding:10px;border:0;border-radius:10px;background:#1b2742;color:
 h2{font-size:1rem;color:#8fb4ff;margin:18px 0 6px}.c{background:#16213a;border-radius:12px;padding:12px;margin-bottom:8px}
 .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center}
 .g div{background:#1f2d4d;border-radius:8px;padding:6px;font-size:.8rem}.g b{display:block;font-size:1.1rem}
-.g .top{background:#2f6df6}.w{color:#ffb84d}</style></head><body>
+.g .top{background:#2f6df6}.g .fort{background:#16a34a}.w{color:#ffb84d}</style></head><body>
 <h1>⚽ IA Foot</h1><small id="maj"></small>
 <nav><button id="b0">Matchs</button><button id="b1">Bilan</button></nav><div id="v"></div>
 <script>
 const D=__DONNEES__;
-const L={"fra.1":"Ligue 1","eng.1":"Premier League","esp.1":"LaLiga","ita.1":"Serie A","ger.1":"Bundesliga","uefa.champions":"Ligue des champions","uefa.europa":"Ligue Europa","uefa.europa.conf":"Ligue Conférence"};
+const L={"fra.1":"Ligue 1","eng.1":"Premier League","esp.1":"LaLiga","ita.1":"Serie A","ger.1":"Bundesliga","bel.1":"Pro League (Belgique)","ksa.1":"Saudi Pro League","aus.1":"A-League","uefa.champions":"Ligue des champions","uefa.europa":"Ligue Europa","uefa.europa.conf":"Ligue Conférence"};
 const e=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const pc=p=>Math.round(p*100)+" %";
 const q=(d,o)=>new Date(d).toLocaleString("fr-FR",o);
-const cas=(t,p,top)=>`<div class="${top?'top':''}">${t}<b>${pc(p)}</b></div>`;
+const cas=(t,p,top,fort)=>`<div class="${fort?'fort':top?'top':''}">${t}<b>${pc(p)}</b></div>`;
 function matchs(){let jour="",h="";for(const m of D.venir){
  if(new Date(m.date)<new Date())continue;
  const j=q(m.date,{weekday:"long",day:"numeric",month:"long"});if(j!==jour){jour=j;h+=`<h2>${j}</h2>`}
- const x=Math.max(m.p1,m.pn,m.p2);
+ const x=Math.max(m.p1,m.pn,m.p2),f=Math.max(x,m.btts,m.o25,m.o35);
  h+=`<div class="c"><small>${L[m.ligue]} · ${q(m.date,{hour:"2-digit",minute:"2-digit"})}</small><div><b>${e(m.dom)} – ${e(m.ext)}</b></div>
  ${m.fiable?"":'<small class="w">⚠ peu fiable</small>'}
- <div class="g">${cas("1",m.p1,m.p1==x)}${cas("Nul",m.pn,m.pn==x)}${cas("2",m.p2,m.p2==x)}${cas("BTTS",m.btts)}${cas("+2,5",m.o25)}${cas("+3,5",m.o35)}</div></div>`}
+ <div class="g">${cas("1",m.p1,m.p1==x,m.p1==f)}${cas("Nul",m.pn,m.pn==x,m.pn==f)}${cas("2",m.p2,m.p2==x,m.p2==f)}${cas("BTTS",m.btts,0,m.btts==f)}${cas("+2,5",m.o25,0,m.o25==f)}${cas("+3,5",m.o35,0,m.o35==f)}</div></div>`}
  return h||"<p>Aucun match à venir.</p>"}
 function bilan(){const J=D.joues;if(!J.length)return "<p>Aucun pronostic noté pour l'instant. Reviens après les prochains matchs.</p>";
  const fav=m=>{const p=[m.p1,m.pn,m.p2];return p.indexOf(Math.max(...p))};

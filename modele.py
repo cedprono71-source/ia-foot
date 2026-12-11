@@ -129,7 +129,18 @@ def tester(matchs, maintenant):
         for nom, i, n in zip(MARCHES, brier(ia), brier(naif)):
             print(f"  {nom}: IA {i:.4f} | naïf {n:.4f} | {'mieux' if i < n else 'PAS MIEUX'}")
 
+def charger_reglages():
+    """Réglages choisis par apprendre.py (sinon ceux par défaut)."""
+    global DEMI_VIE, RIDGE_EQUIPE
+    sql("CREATE TABLE IF NOT EXISTS ia_reglages (id TEXT PRIMARY KEY, demi_vie REAL, ridge REAL, cree TEXT)")
+    l = sql("SELECT demi_vie, ridge FROM ia_reglages WHERE id='actuel'").fetchone()
+    if l:
+        DEMI_VIE, RIDGE_EQUIPE = l
+    db.commit()
+    print(f"Réglage : demi-vie {DEMI_VIE:g} jours, ridge {RIDGE_EQUIPE:g}")
+
 def main():
+    charger_reglages()
     matchs = charger()
     maintenant = datetime.now(timezone.utc)
     print("Matchs terminés en base :")

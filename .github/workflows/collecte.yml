@@ -21,6 +21,10 @@ jobs:
       - run: python modele.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - run: python cotes.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
       - run: python page.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -34,8 +34,8 @@ h2{font-size:1rem;color:#8fb4ff;margin:18px 0 6px}.c{background:#16213a;border-r
 .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center}
 .g div{background:#1f2d4d;border-radius:8px;padding:6px;font-size:.8rem}.g b{display:block;font-size:1.1rem}
 .g .top{background:#2f6df6}.g .fort{background:#16a34a}.w{color:#ffb84d}
-.t{display:flex;align-items:center;gap:8px;text-align:center}.t b{flex:3}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}
-.cal button{padding:6px 0;background:none}.cal button small{display:block;font-size:.65rem}.cal button.plein{background:#1f2d4d}.cal button.on{background:#2f6df6}</style></head><body>
+.t{display:flex;align-items:center;gap:8px;text-align:center}.t b,.t .d{flex:3}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}
+.cal button{padding:2px 0;background:none;font-size:.85rem;line-height:1.1}.cal button small{display:block;font-size:.65rem}.cal button.plein{background:#1f2d4d}.cal button.on{background:#2f6df6}</style></head><body>
 <h1>⚽ IA Foot</h1><small id="maj"></small>
 <nav><button id="b0">Matchs</button><button id="b2">Désaccords</button><button id="b1">Bilan</button></nav><div id="v"></div>
 <script>
@@ -50,7 +50,11 @@ const J_={};for(const m of [...D.joues,...D.venir])(J_[cle(m.date)]=J_[cle(m.dat
 let sel=cle(new Date());if(!J_[sel])sel=Object.keys(J_).sort().find(k=>k>sel)||sel;
 let mois=new Date(sel+"T12:00");mois.setDate(1);
 function changer(n){mois.setMonth(mois.getMonth()+n);voir(0)}
-function choisir(k){sel=k;voir(0)}
+let ouvert=false;
+function choisir(k){sel=k;ouvert=false;voir(0)}
+function ouvrir(){ouvert=!ouvert;mois=new Date(sel+"T12:00");mois.setDate(1);voir(0)}
+function sauter(n){const k=Object.keys(J_).sort(),l=n>0?k.filter(x=>x>sel):k.filter(x=>x<sel).reverse();if(l.length)choisir(l[0])}
+function barre(){return `<div class="t"><button onclick="sauter(-1)">‹</button><button class="d" onclick="ouvrir()">📅 ${q(sel+"T12:00",{weekday:"short",day:"numeric",month:"short"})} (${(J_[sel]||[]).length})</button><button onclick="sauter(1)">›</button></div>`}
 function calendrier(){const a=mois.getFullYear(),m=mois.getMonth();
  let h=`<div class="c"><div class="t"><button onclick="changer(-1)">‹</button><b>${q(mois,{month:"long",year:"numeric"})}</b><button onclick="changer(1)">›</button></div><div class="cal">`;
  for(const j of "LMMJVSD")h+=`<small>${j}</small>`;
@@ -63,7 +67,7 @@ function carte(m){const x=Math.max(m.p1,m.pn,m.p2),f=Math.max(x,m.btts,m.o25,m.o
  ${m.fiable?"":'<small class="w">⚠ peu fiable</small>'}
  <div class="g">${cas("1",m.p1,m.p1==x,m.p1==f)}${cas("Nul",m.pn,m.pn==x,m.pn==f)}${cas("2",m.p2,m.p2==x,m.p2==f)}${cas("BTTS",m.btts,0,m.btts==f)}${cas("+2,5",m.o25,0,m.o25==f)}${cas("+3,5",m.o35,0,m.o35==f)}</div></div>`}
 function matchs(){const l=(J_[sel]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
- return calendrier()+`<h2>${q(sel+"T12:00",{weekday:"long",day:"numeric",month:"long"})}</h2>`+(l.map(carte).join("")||"<p>Aucun pronostic ce jour-là.</p>")}
+ return barre()+(ouvert?calendrier():"")+"<br>"+(l.map(carte).join("")||"<p>Aucun pronostic ce jour-là.</p>")}
 const SEUIL=0.10;
 function choix(m){const c=[m.c1,m.cn,m.c2],p=[m.p1,m.pn,m.p2],v=c.map((x,i)=>x*p[i]-1),i=v.indexOf(Math.max(...v));
  const marge=c.reduce((s,x)=>s+1/x,0);return {i,v:v[i],p:p[i],c:c[i],marche:1/c[i]/marge,nom:["1","Nul","2"][i]}}

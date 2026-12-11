@@ -23,7 +23,7 @@ def date(s):
 
 def mots(nom):
     n = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode().lower()
-    return [m for m in re.findall(r"[a-z]+", n) if m not in {"fc", "cf", "ac", "sc", "afc", "as", "club", "de"}]
+    return [{"cologne": "koln"}.get(m, m) for m in re.findall(r"[a-z]+", n) if m not in {"fc", "cf", "ac", "sc", "afc", "as", "club", "de"}]
 
 def ressemble(a, b):
     x, y = mots(a), mots(b)

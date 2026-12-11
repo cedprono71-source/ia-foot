@@ -3,10 +3,10 @@ import os, sys, time, sqlite3
 from datetime import date, timedelta
 import requests
 
-AFFICHEES = ["fra.1", "eng.1", "esp.1", "ita.1", "ger.1",
+AFFICHEES = ["fra.1", "eng.1", "esp.1", "ita.1", "ger.1", "bel.1", "ksa.1", "aus.1",
              "uefa.champions", "uefa.europa", "uefa.europa.conf"]
 # Collectées seulement pour connaître le niveau des clubs européens
-SOUTIEN = ["por.1", "ned.1", "bel.1", "sco.1", "tur.1", "aut.1", "gre.1",
+SOUTIEN = ["por.1", "ned.1", "sco.1", "tur.1", "aut.1", "gre.1",
            "den.1", "nor.1", "swe.1", "sui.1", "cyp.1",
            "fra.2", "eng.2", "esp.2", "ita.2", "ger.2"]
 URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/{}/scoreboard"

@@ -6,7 +6,7 @@ from statistics import median
 import requests
 from collecte import db, sql, upsert
 
-SPORTS = {"fra.1": "soccer_france_ligue_one", "eng.1": "soccer_epl", "esp.1": "soccer_spain_la_liga",
+SPORTS = {"tur.1": "soccer_turkey_super_league", "fra.1": "soccer_france_ligue_one", "eng.1": "soccer_epl", "esp.1": "soccer_spain_la_liga",
     "ita.1": "soccer_italy_serie_a", "ger.1": "soccer_germany_bundesliga",
     "bel.1": "soccer_belgium_first_div", "ksa.1": "soccer_saudi_arabia_pro_league",
     "aus.1": "soccer_australia_aleague", "uefa.champions": "soccer_uefa_champs_league",

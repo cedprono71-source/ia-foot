@@ -6,9 +6,9 @@ from cotes import creer
 
 creer()
 
-CLES = "date ligue dom ext p1 pn p2 btts o25 o35 fiable bd be statut termine".split()
+CLES = "date ligue dom ext p1 pn p2 btts o25 o35 fiable bd be statut termine did eid".split()
 lignes = sql("""SELECT m.coup_envoi, m.ligue, d.nom, e.nom, p.p1, p.pn, p.p2, p.btts, p.o25, p.o35,
-    p.fiable, m.buts_dom, m.buts_ext, m.statut, m.termine
+    p.fiable, m.buts_dom, m.buts_ext, m.statut, m.termine, m.dom_id, m.ext_id
     FROM ia_pronos p JOIN ia_matchs m ON m.id = p.id
     JOIN ia_equipes d ON d.id = m.dom_id JOIN ia_equipes e ON e.id = m.ext_id
     ORDER BY m.coup_envoi""").fetchall()
@@ -40,6 +40,7 @@ h2{font-size:1rem;color:var(--or)}.c{background:linear-gradient(215deg,#3b2a05,#
 .g{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px;text-align:center}
 .g div{background:linear-gradient(#2b2b2b,#101010);border:1px solid #555;border-radius:11px;padding:6px;font-size:.8rem}.g b{display:block;font-size:1.2rem}
 .g .top{background:linear-gradient(#ffd54a,#d99400);color:#111;border-color:#ffd54a}.g .fort{background:linear-gradient(#f31212,#850000);border-color:#ff3b3b}.w{color:#ffb84d}
+.eq{display:grid;grid-template-columns:30px 1fr auto 1fr 30px;gap:6px;align-items:center;margin-top:6px;font-size:.9rem}.eq b:nth-of-type(3){text-align:right}.l{width:30px;height:30px;object-fit:contain}
 .t{display:flex;align-items:center;gap:8px;text-align:center}.t b,.t .d{flex:3}.t button{border-color:#d9a210}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}
 .cal button{padding:2px 0;border:0;background:none;font-size:.85rem;line-height:1.1}.cal button small{display:block;font-size:.65rem}.cal button.plein{background:#2b2410}.cal button.on{background:var(--or)}
@@ -52,7 +53,7 @@ footer button{border:0;background:none;color:var(--or);padding:2px}footer .plus{
 <footer><button onclick="accueil()">🏠<br>Accueil</button><button class="plus" onclick="voir(0);ouvrir()">+</button><button onclick="voir(1);scrollTo(0,0)">📈<br>Suivi</button></footer>
 <script>
 const D=__DONNEES__;
-const L={"fra.1":"Ligue 1","eng.1":"Premier League","esp.1":"LaLiga","ita.1":"Serie A","ger.1":"Bundesliga","bel.1":"Pro League (Belgique)","ksa.1":"Saudi Pro League","aus.1":"A-League","uefa.champions":"Ligue des champions","uefa.europa":"Ligue Europa","uefa.europa.conf":"Ligue Conférence"};
+const L={"fra.1":"Ligue 1","fra.2":"Ligue 2","eng.1":"Premier League","eng.2":"Championship","esp.1":"LaLiga","esp.2":"LaLiga 2","ita.1":"Serie A","ita.2":"Serie B","ger.1":"Bundesliga","ger.2":"Bundesliga 2","bel.1":"Pro League (Belgique)","por.1":"Portugal","ned.1":"Eredivisie","sco.1":"Écosse","tur.1":"Süper Lig","aut.1":"Autriche","gre.1":"Grèce","den.1":"Danemark","nor.1":"Norvège","swe.1":"Suède","sui.1":"Suisse","cyp.1":"Chypre","uefa.champions":"Ligue des champions","uefa.europa":"Ligue Europa","uefa.europa.conf":"Ligue Conférence","ksa.1":"Saudi Pro League","aus.1":"A-League","usa.1":"MLS","mex.1":"Mexique","bra.1":"Brésil","arg.1":"Argentine","col.1":"Colombie","jpn.1":"Japon","chn.1":"Chine","rsa.1":"Afrique du Sud"};
 const e=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const pc=p=>Math.round(p*100)+" %";
 const q=(d,o)=>new Date(d).toLocaleString("fr-FR",o);
@@ -74,8 +75,9 @@ function calendrier(){const a=mois.getFullYear(),m=mois.getMonth();
  for(let j=1;j<=new Date(a,m+1,0).getDate();j++){const k=cle(new Date(a,m,j)),n=(J_[k]||[]).length;
   h+=`<button class="${k==sel?'on':n?'plein':''}" onclick="choisir('${k}')">${j}<small>${n||"&nbsp;"}</small></button>`}
  return h+"</div></div>"}
+const logo=i=>`<img class="l" alt="" loading="lazy" src="https://a.espncdn.com/i/teamlogos/soccer/500/${encodeURIComponent(i)}.png" onerror="this.style.visibility='hidden'">`;
 function carte(m){const x=Math.max(m.p1,m.pn,m.p2),f=Math.max(x,m.btts,m.o25,m.o35);
- return `<div class="c"><small>${L[m.ligue]||e(m.ligue)} - ${q(m.date,{hour:"2-digit",minute:"2-digit"})}</small><div><b>${e(m.dom)} ${m.termine?m.bd+"-"+m.be:"–"} ${e(m.ext)}</b></div>
+ return `<div class="c"><small>${L[m.ligue]||e(m.ligue)} - ${q(m.date,{hour:"2-digit",minute:"2-digit"})}</small><div class="eq">${logo(m.did)}<b>${e(m.dom)}</b><b class="s">${m.termine?m.bd+"-"+m.be:"–"}</b><b>${e(m.ext)}</b>${logo(m.eid)}</div>
  ${m.fiable?"":'<small class="w">⚠ peu fiable</small>'}
  <div class="g">${cas("1",m.p1,m.p1==x,m.p1==f)}${cas("Nul",m.pn,m.pn==x,m.pn==f)}${cas("2",m.p2,m.p2==x,m.p2==f)}${cas("BTTS",m.btts,0,m.btts==f)}${cas("+2,5",m.o25,0,m.o25==f)}${cas("+3,5",m.o35,0,m.o35==f)}</div></div>`}
 function matchs(){const l=(J_[sel]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));

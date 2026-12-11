@@ -1,1 +1,61 @@
 
+"""Écrit public/index.html à partir de la base."""
+import json, os
+from datetime import datetime, timezone
+from collecte import sql
+
+CLES = "date ligue dom ext p1 pn p2 btts o25 o35 fiable bd be statut termine".split()
+lignes = sql("""SELECT m.coup_envoi, m.ligue, d.nom, e.nom, p.p1, p.pn, p.p2, p.btts, p.o25, p.o35,
+    p.fiable, m.buts_dom, m.buts_ext, m.statut, m.termine
+    FROM ia_pronos p JOIN ia_matchs m ON m.id = p.id
+    JOIN ia_equipes d ON d.id = m.dom_id JOIN ia_equipes e ON e.id = m.ext_id
+    ORDER BY m.coup_envoi""").fetchall()
+tous = [dict(zip(CLES, l)) for l in lignes]
+donnees = {
+    "maj": datetime.now(timezone.utc).isoformat(),
+    "venir": [m for m in tous if not m["termine"] and m["statut"] == "STATUS_SCHEDULED"],
+    "joues": [m for m in tous if m["termine"] and "AET" not in m["statut"] and "PEN" not in m["statut"]],
+}
+
+PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>IA Foot</title><style>
+:root{color-scheme:dark}body{margin:0 auto;max-width:600px;padding:12px;background:#0d1526;color:#eef;font-family:system-ui,sans-serif}
+h1{font-size:1.4rem;margin:4px 0}small{color:#9ab}nav{display:flex;gap:8px;margin:12px 0}
+button{flex:1;padding:10px;border:0;border-radius:10px;background:#1b2742;color:#eef;font-size:1rem}button.on{background:#2f6df6}
+h2{font-size:1rem;color:#8fb4ff;margin:18px 0 6px}.c{background:#16213a;border-radius:12px;padding:12px;margin-bottom:8px}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center}
+.g div{background:#1f2d4d;border-radius:8px;padding:6px;font-size:.8rem}.g b{display:block;font-size:1.1rem}
+.g .top{background:#2f6df6}.w{color:#ffb84d}</style></head><body>
+<h1>⚽ IA Foot</h1><small id="maj"></small>
+<nav><button id="b0">Matchs</button><button id="b1">Bilan</button></nav><div id="v"></div>
+<script>
+const D=__DONNEES__;
+const L={"fra.1":"Ligue 1","eng.1":"Premier League","esp.1":"LaLiga","ita.1":"Serie A","ger.1":"Bundesliga","uefa.champions":"Ligue des champions","uefa.europa":"Ligue Europa","uefa.europa.conf":"Ligue Conférence"};
+const e=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const pc=p=>Math.round(p*100)+" %";
+const q=(d,o)=>new Date(d).toLocaleString("fr-FR",o);
+const cas=(t,p,top)=>`<div class="${top?'top':''}">${t}<b>${pc(p)}</b></div>`;
+function matchs(){let jour="",h="";for(const m of D.venir){
+ if(new Date(m.date)<new Date())continue;
+ const j=q(m.date,{weekday:"long",day:"numeric",month:"long"});if(j!==jour){jour=j;h+=`<h2>${j}</h2>`}
+ const x=Math.max(m.p1,m.pn,m.p2);
+ h+=`<div class="c"><small>${L[m.ligue]} · ${q(m.date,{hour:"2-digit",minute:"2-digit"})}</small><div><b>${e(m.dom)} – ${e(m.ext)}</b></div>
+ ${m.fiable?"":'<small class="w">⚠ peu fiable</small>'}
+ <div class="g">${cas("1",m.p1,m.p1==x)}${cas("Nul",m.pn,m.pn==x)}${cas("2",m.p2,m.p2==x)}${cas("BTTS",m.btts)}${cas("+2,5",m.o25)}${cas("+3,5",m.o35)}</div></div>`}
+ return h||"<p>Aucun match à venir.</p>"}
+function bilan(){const J=D.joues;if(!J.length)return "<p>Aucun pronostic noté pour l'instant. Reviens après les prochains matchs.</p>";
+ const fav=m=>{const p=[m.p1,m.pn,m.p2];return p.indexOf(Math.max(...p))};
+ const res=m=>m.bd>m.be?0:m.bd==m.be?1:2;
+ const taux=f=>J.filter(f).length/J.length;
+ let h=`<div class="c"><b>${J.length} matchs notés</b><div class="g">${cas("1N2",taux(m=>fav(m)==res(m)))}${cas("BTTS",taux(m=>(m.btts>=.5)==(m.bd>0&&m.be>0)))}${cas("+2,5",taux(m=>(m.o25>=.5)==(m.bd+m.be>2)))}${cas("+3,5",taux(m=>(m.o35>=.5)==(m.bd+m.be>3)))}</div><small>Taux de bons pronostics</small></div>`;
+ for(const m of J.slice(-30).reverse())h+=`<div class="c">${fav(m)==res(m)?"✅":"❌"} ${e(m.dom)} <b>${m.bd}-${m.be}</b> ${e(m.ext)}<br><small>favori IA : ${["1","Nul","2"][fav(m)]} à ${pc([m.p1,m.pn,m.p2][fav(m)])}</small></div>`;
+ return h}
+function voir(i){v.innerHTML=[matchs,bilan][i]();b0.className=i?"":"on";b1.className=i?"on":""}
+b0.onclick=()=>voir(0);b1.onclick=()=>voir(1);
+maj.textContent="Mis à jour le "+q(D.maj,{dateStyle:"short",timeStyle:"short"});voir(0);
+</script></body></html>"""
+
+os.makedirs("public", exist_ok=True)
+with open("public/index.html", "w", encoding="utf-8") as f:
+    f.write(PAGE.replace("__DONNEES__", json.dumps(donnees).replace("<", "\\u003c")))
+print(f"Page : {len(donnees['venir'])} à venir, {len(donnees['joues'])} notés")

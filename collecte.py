@@ -3,12 +3,14 @@ import os, sys, time, sqlite3
 from datetime import date, timedelta
 import requests
 
-AFFICHEES = ["fra.1", "eng.1", "esp.1", "ita.1", "ger.1", "bel.1", "ksa.1", "aus.1",
-             "uefa.champions", "uefa.europa", "uefa.europa.conf"]
-# Collectées seulement pour connaître le niveau des clubs européens
-SOUTIEN = ["por.1", "ned.1", "sco.1", "tur.1", "aut.1", "gre.1",
-           "den.1", "nor.1", "swe.1", "sui.1", "cyp.1",
-           "fra.2", "eng.2", "esp.2", "ita.2", "ger.2"]
+AFFICHEES = [
+             "fra.1", "fra.2", "eng.1", "eng.2", "esp.1", "esp.2", "ita.1",
+             "ita.2", "ger.1", "ger.2", "bel.1", "por.1", "ned.1", "sco.1",
+             "tur.1", "aut.1", "gre.1", "den.1", "nor.1", "swe.1", "sui.1",
+             "cyp.1", "uefa.champions", "uefa.europa", "uefa.europa.conf", "ksa.1", "aus.1", "usa.1",
+             "mex.1", "bra.1", "arg.1", "col.1", "jpn.1", "chn.1", "rsa.1",
+]
+SOUTIEN = []  # tout est affiché
 URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/{}/scoreboard"
 HISTORIQUE_JOURS, MAJ_JOURS, A_VENIR_JOURS = 4 * 365, 21, 14
 

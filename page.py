@@ -27,17 +27,29 @@ donnees["paris"] = [dict(zip("date dom ext c1 cn c2 p1 pn p2 bd be statut termin
 
 PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>IA Foot</title><style>
-:root{color-scheme:dark}body{margin:0 auto;max-width:600px;padding:12px;background:#0d1526;color:#eef;font-family:system-ui,sans-serif}
-h1{font-size:1.4rem;margin:4px 0}small{color:#9ab}nav{display:flex;gap:8px;margin:12px 0}
-button{flex:1;padding:10px;border:0;border-radius:10px;background:#1b2742;color:#eef;font-size:1rem}button.on{background:#2f6df6}
-h2{font-size:1rem;color:#8fb4ff;margin:18px 0 6px}.c{background:#16213a;border-radius:12px;padding:12px;margin-bottom:8px}
-.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center}
-.g div{background:#1f2d4d;border-radius:8px;padding:6px;font-size:.8rem}.g b{display:block;font-size:1.1rem}
-.g .top{background:#2f6df6}.g .fort{background:#16a34a}.w{color:#ffb84d}
-.t{display:flex;align-items:center;gap:8px;text-align:center}.t b,.t .d{flex:3}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}
-.cal button{padding:2px 0;background:none;font-size:.85rem;line-height:1.1}.cal button small{display:block;font-size:.65rem}.cal button.plein{background:#1f2d4d}.cal button.on{background:#2f6df6}</style></head><body>
-<h1>⚽ IA Foot</h1><small id="maj"></small>
-<nav><button id="b0">Matchs</button><button id="b2">Désaccords</button><button id="b1">Bilan</button></nav><div id="v"></div>
+:root{color-scheme:dark;--or:#ffc522}*{box-sizing:border-box}
+body{margin:0 auto;max-width:600px;min-height:100vh;padding:10px 10px 90px;color:#fff;font-family:system-ui,sans-serif;
+background:linear-gradient(215deg,#ffb30066 0,#3a2800 6%,transparent 18%),linear-gradient(35deg,transparent 80%,#4a340088),#070707}
+.titre{text-align:center;font:italic 800 1.7rem system-ui;padding:4px 0 8px;border-bottom:1px solid #b8860b}.titre span{color:var(--or)}
+.tete{display:flex;gap:12px;align-items:center;margin-top:10px}.logo{font-size:2rem;border:2px solid var(--or);border-radius:14px;padding:2px 8px;box-shadow:0 0 10px #ffb30066}
+h1{font-size:1.3rem;margin:0}small{color:#ccc}nav{display:flex;gap:8px;margin:10px 0}
+button{flex:1;padding:10px 4px;border:1px solid #6b5420;border-radius:12px;background:linear-gradient(#262626,#0c0c0c);color:#fff;font-size:.95rem;font-weight:600}
+button.on{background:linear-gradient(#ffd54a,#e9a400);color:#111}button.on small{color:#111}
+h2{font-size:1rem;color:var(--or)}.c{background:linear-gradient(215deg,#3b2a05,#0d0d0d 35%);border:1.5px solid #d9a210;box-shadow:0 0 8px #ffb30055;border-radius:16px;padding:12px;margin-bottom:10px}
+.c>small:first-child{color:var(--or)}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px;text-align:center}
+.g div{background:linear-gradient(#2b2b2b,#101010);border:1px solid #555;border-radius:11px;padding:6px;font-size:.8rem}.g b{display:block;font-size:1.2rem}
+.g .top{background:linear-gradient(#ffd54a,#d99400);color:#111;border-color:#ffd54a}.g .fort{background:linear-gradient(#f31212,#850000);border-color:#ff3b3b}.w{color:#ffb84d}
+.t{display:flex;align-items:center;gap:8px;text-align:center}.t b,.t .d{flex:3}.t button{border-color:#d9a210}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}
+.cal button{padding:2px 0;border:0;background:none;font-size:.85rem;line-height:1.1}.cal button small{display:block;font-size:.65rem}.cal button.plein{background:#2b2410}.cal button.on{background:var(--or)}
+footer{position:fixed;bottom:0;left:0;right:0;max-width:600px;margin:auto;display:flex;gap:10px;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:#0b0b0b;border-top:1.5px solid #d9a210;border-radius:22px 22px 0 0}
+footer button{border:0;background:none;color:var(--or);padding:2px}footer .plus{flex:0 0 52px;height:52px;border:2px solid #d9a210;border-radius:50%;font-size:1.6rem}
+</style></head><body>
+<div class="titre">IA <span>FOOT</span></div>
+<div class="tete"><div class="logo">⚽</div><div><small id="maj"></small></div></div>
+<nav><button id="b0">📅 Matchs</button><button id="b2">📊 Désaccords</button><button id="b1">Σ Bilan</button></nav><div id="v"></div>
+<footer><button onclick="accueil()">🏠<br>Accueil</button><button class="plus" onclick="voir(0);ouvrir()">+</button><button onclick="voir(1);scrollTo(0,0)">📈<br>Suivi</button></footer>
 <script>
 const D=__DONNEES__;
 const L={"fra.1":"Ligue 1","eng.1":"Premier League","esp.1":"LaLiga","ita.1":"Serie A","ger.1":"Bundesliga","bel.1":"Pro League (Belgique)","ksa.1":"Saudi Pro League","aus.1":"A-League","uefa.champions":"Ligue des champions","uefa.europa":"Ligue Europa","uefa.europa.conf":"Ligue Conférence"};
@@ -63,7 +75,7 @@ function calendrier(){const a=mois.getFullYear(),m=mois.getMonth();
   h+=`<button class="${k==sel?'on':n?'plein':''}" onclick="choisir('${k}')">${j}<small>${n||"&nbsp;"}</small></button>`}
  return h+"</div></div>"}
 function carte(m){const x=Math.max(m.p1,m.pn,m.p2),f=Math.max(x,m.btts,m.o25,m.o35);
- return `<div class="c"><small>${L[m.ligue]||e(m.ligue)} · ${q(m.date,{hour:"2-digit",minute:"2-digit"})}</small><div><b>${e(m.dom)} ${m.termine?m.bd+"-"+m.be:"–"} ${e(m.ext)}</b></div>
+ return `<div class="c"><small>${L[m.ligue]||e(m.ligue)} - ${q(m.date,{hour:"2-digit",minute:"2-digit"})}</small><div><b>${e(m.dom)} ${m.termine?m.bd+"-"+m.be:"–"} ${e(m.ext)}</b></div>
  ${m.fiable?"":'<small class="w">⚠ peu fiable</small>'}
  <div class="g">${cas("1",m.p1,m.p1==x,m.p1==f)}${cas("Nul",m.pn,m.pn==x,m.pn==f)}${cas("2",m.p2,m.p2==x,m.p2==f)}${cas("BTTS",m.btts,0,m.btts==f)}${cas("+2,5",m.o25,0,m.o25==f)}${cas("+3,5",m.o35,0,m.o35==f)}</div></div>`}
 function matchs(){const l=(J_[sel]||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
@@ -86,6 +98,7 @@ function bilan(){const J=D.joues;if(!J.length)return fictif()+ "<p>Aucun pronost
  for(const m of J.slice(-30).reverse())h+=`<div class="c">${fav(m)==res(m)?"✅":"❌"} ${e(m.dom)} <b>${m.bd}-${m.be}</b> ${e(m.ext)}<br><small>favori IA : ${["1","Nul","2"][fav(m)]} à ${pc([m.p1,m.pn,m.p2][fav(m)])}</small></div>`;
  return h}
 function voir(i){v.innerHTML=[matchs,bilan,ecarts][i]();[b0,b1,b2].forEach((b,n)=>b.className=n==i?"on":"")}
+function accueil(){const k=cle(new Date());if(J_[k])sel=k;ouvert=false;voir(0);scrollTo(0,0)}
 b0.onclick=()=>voir(0);b1.onclick=()=>voir(1);b2.onclick=()=>voir(2);
 maj.textContent="Mis à jour le "+q(D.maj,{dateStyle:"short",timeStyle:"short"});voir(0);
 </script></body></html>"""

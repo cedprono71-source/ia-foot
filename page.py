@@ -93,6 +93,8 @@ function fictif(){const l=desaccords().filter(m=>m.termine);if(!l.length)return 
  let g=0,n=0;for(const m of l){const r=/AET|PEN/.test(m.statut)?1:m.bd>m.be?0:m.bd==m.be?1:2;if(r==m.k.i){g+=m.k.c-1;n++}else g-=1}
  return `<div class="c"><b>Désaccords (mises fictives de 1)</b><br>${n} gagnés sur ${l.length} · résultat ${g>=0?"+":""}${g.toFixed(2)}</div>`}
 const NOMS=["1","Nul","2","BTTS","+2,5","+3,5"];
+function pg(m){const p=[m.p1,m.pn,m.p2,m.btts,m.o25,m.o35],i=p.indexOf(Math.max(...p)),t=m.bd+m.be;
+ return {i,p:p[i],ok:[m.bd>m.be,m.bd==m.be,m.bd<m.be,m.bd>0&&m.be>0,t>2,t>3][i]}}
 function gros(J){const r=J.map(m=>{const p=[m.p1,m.pn,m.p2,m.btts,m.o25,m.o35],i=p.indexOf(Math.max(...p)),s=m.bd+m.be;
   return {i,p:p[i],ok:[m.bd>m.be,m.bd==m.be,m.bd<m.be,m.bd>0&&m.be>0,s>2,s>3][i]}});
  const ligne=(t,l)=>l.length?`<tr><td>${t}</td><td>${l.filter(x=>x.ok).length}/${l.length}</td><td><b>${pc(l.filter(x=>x.ok).length/l.length)}</b></td></tr>`:"";
@@ -108,7 +110,10 @@ function bilan(){const J=D.joues;if(!J.length)return fictif()+ "<p>Aucun pronost
  const taux=f=>J.filter(f).length/J.length;
  let h=`<div class="c"><b>${J.length} matchs notés</b><div class="g">${cas("1N2",taux(m=>fav(m)==res(m)))}${cas("BTTS",taux(m=>(m.btts>=.5)==(m.bd>0&&m.be>0)))}${cas("+2,5",taux(m=>(m.o25>=.5)==(m.bd+m.be>2)))}${cas("+3,5",taux(m=>(m.o35>=.5)==(m.bd+m.be>3)))}</div><small>Taux de bons pronostics</small></div>`;
  h+=gros(J)+fictif();
- for(const m of J.slice(-30).reverse())h+=`<div class="c">${fav(m)==res(m)?"✅":"❌"} ${e(m.dom)} <b>${m.bd}-${m.be}</b> ${e(m.ext)}<br><small>favori IA : ${["1","Nul","2"][fav(m)]} à ${pc([m.p1,m.pn,m.p2][fav(m)])}</small></div>`;
+ for(const m of J.slice(-30).reverse()){const g=pg(m),f1=fav(m)==res(m);
+  h+=`<div class="c"><small>${L[m.ligue]||e(m.ligue)}</small><div><b>${e(m.dom)} ${m.bd}-${m.be} ${e(m.ext)}</b></div>
+  <div>${g.ok?"✅":"❌"} Plus gros : <b>${NOMS[g.i]}</b> à ${pc(g.p)}</div>
+  <small>${f1?"✅":"❌"} Favori 1N2 : ${["1","Nul","2"][fav(m)]} à ${pc([m.p1,m.pn,m.p2][fav(m)])}</small></div>`}
  return h}
 function voir(i){v.innerHTML=[matchs,bilan,ecarts][i]();[b0,b1,b2].forEach((b,n)=>b.className=n==i?"on":"")}
 function accueil(){const k=cle(new Date());if(J_[k])sel=k;ouvert=false;voir(0);scrollTo(0,0)}

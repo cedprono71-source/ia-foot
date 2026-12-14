@@ -11,11 +11,12 @@ AFFICHEES = [
              "cyp.1", "uefa.champions", "uefa.europa", "uefa.europa.conf", "ksa.1", "aus.1", "usa.1",
              "mex.1", "bra.1", "arg.1", "col.1", "jpn.1", "chn.1", "rsa.1",
 ]
-A_TESTER = ["ukr.1", "aze.1"]  # couverture ESPN à vérifier : un échec ne bloque pas
+A_TESTER = []  # ligues à essayer : un échec ne bloque pas
 SOUTIEN = []  # tout est affiché
 URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/{}/scoreboard"
-URL_ROUMANIE = "https://www.football-data.co.uk/new/ROU.csv"  # historique seulement
-ALIAS_ROUMANIE = {}  # nom dans le CSV -> nom ESPN, ex. {"U. Craiova": "Universitatea Craiova"}
+URL_ROUMANIE = "https://www.football-data.co.uk/new/ROU.csv"  # résultats
+URL_A_VENIR = "https://www.football-data.co.uk/new_league_fixtures.csv"
+ALIAS_ROUMANIE = {"Din. Bucuresti": "Dinamo Bucuresti"}  # nom du CSV -> nom voulu
 HISTORIQUE_JOURS, MAJ_JOURS, A_VENIR_JOURS = 4 * 365, 21, 14
 
 PG = os.getenv("DATABASE_URL")
@@ -98,52 +99,89 @@ def collecter(ligue):
     db.commit()  # validé seulement si toute la ligue a réussi
     print(f"{ligue}: {total} matchs" + ("  <-- AUCUN, à vérifier" if not total else ""), flush=True)
 
-def collecter_roumanie():
-    r = requests.get(URL_ROUMANIE, timeout=30)
+def lire_csv(url):
+    r = requests.get(url, timeout=30)
     r.raise_for_status()
     texte = r.content.decode("utf-8-sig", errors="replace")
+    return list(csv.DictReader(io.StringIO(texte)))
+
+def match_roumain(l, connues, equipes):
+    """Transforme une ligne CSV en match (avec ou sans score)."""
+    jour = l["Date"].strip()
+    fmt = "%d/%m/%Y" if len(jour) == 10 else "%d/%m/%y"
+    heure = (l.get("Time") or "").strip() or "12:00"
+    quand = datetime.strptime(f"{jour} {heure}", fmt + " %H:%M")
+    bruts = [l["Home"].strip(), l["Away"].strip()]
+    ids = []
+    for brut in bruts:
+        nom = ALIAS_ROUMANIE.get(brut, brut)
+        id_ = connues.get(nom, "fd:" + nom)
+        equipes[id_] = {"id": id_, "nom": nom}
+        ids.append(id_)
+    utc = quand.replace(tzinfo=ZoneInfo("Europe/London")).astimezone(timezone.utc)
+    fini = bool(l.get("HG") and l.get("AG"))
+    return {
+        "id": f"rou-{quand:%Y%m%d}-{bruts[0]}-{bruts[1]}", "ligue": "rou.1",
+        "coup_envoi": f"{utc:%Y-%m-%dT%H:%MZ}",
+        "dom_id": ids[0], "ext_id": ids[1],
+        "buts_dom": int(float(l["HG"])) if fini else None,
+        "buts_ext": int(float(l["AG"])) if fini else None,
+        "statut": "STATUS_FULL_TIME" if fini else "STATUS_SCHEDULED",
+        "termine": int(fini), "neutre": 0}
+
+def collecter_roumanie():
     connues = {nom: id_ for id_, nom in sql("SELECT id, nom FROM ia_equipes").fetchall()}
-    debut = date.today() - timedelta(days=HISTORIQUE_JOURS)
-    equipes, matchs, dernier = {}, {}, None
-    for l in csv.DictReader(io.StringIO(texte)):
-        if not (l.get("Date") and l.get("HG") and l.get("AG")):
-            continue
-        quand = datetime.strptime(f"{l['Date']} {l.get('Time') or '12:00'}", "%d/%m/%Y %H:%M")
-        if quand.date() < debut:
-            continue
-        ids = []
-        for brut in (l["Home"].strip(), l["Away"].strip()):
-            nom = ALIAS_ROUMANIE.get(brut, brut)
-            id_ = connues.get(nom, "fd:" + nom)
-            equipes[id_] = {"id": id_, "nom": nom}
-            ids.append(id_)
-        utc = quand.replace(tzinfo=ZoneInfo("Europe/London")).astimezone(timezone.utc)
-        cle = f"rou-{quand:%Y%m%d}-{l['Home'].strip()}-{l['Away'].strip()}"
-        matchs[cle] = {
-            "id": cle, "ligue": "rou.1", "coup_envoi": f"{utc:%Y-%m-%dT%H:%MZ}",
-            "dom_id": ids[0], "ext_id": ids[1],
-            "buts_dom": int(float(l["HG"])), "buts_ext": int(float(l["AG"])),
-            "statut": "STATUS_FULL_TIME", "termine": 1, "neutre": 0}
-        dernier = max(dernier or quand, quand)
+    debut = f"{date.today() - timedelta(days=HISTORIQUE_JOURS):%Y-%m-%d}"
+    equipes, matchs = {}, {}
+    for l in lire_csv(URL_ROUMANIE):
+        if l.get("Date") and l.get("HG") and l.get("AG"):
+            m = match_roumain(l, connues, equipes)
+            if m["coup_envoi"] >= debut:
+                matchs[m["id"]] = m
     if not matchs:
         raise ValueError("CSV vide ou colonnes inattendues")
     upsert("ia_equipes", list(equipes.values()))
     upsert("ia_matchs", list(matchs.values()))
+    # retire un match "à venir" dont le résultat est arrivé sous un autre identifiant
+    sql("""DELETE FROM ia_matchs WHERE ligue='rou.1' AND termine=0 AND EXISTS (
+        SELECT 1 FROM ia_matchs r WHERE r.ligue='rou.1' AND r.termine=1
+        AND r.dom_id=ia_matchs.dom_id AND r.ext_id=ia_matchs.ext_id
+        AND substr(r.coup_envoi,1,10)=substr(ia_matchs.coup_envoi,1,10))""")
     db.commit()
-    print(f"rou.1: {len(matchs)} matchs, dernier le {dernier:%d/%m/%Y}", flush=True)
-    print("rou.1 équipes :", ", ".join(sorted(e["nom"] for e in equipes.values())), flush=True)
+    dernier = max(m["coup_envoi"] for m in matchs.values())[:10]
+    print(f"rou.1: {len(matchs)} matchs joués, dernier le {dernier}", flush=True)
+
+def collecter_roumanie_a_venir():
+    lignes = lire_csv(URL_A_VENIR)
+    if lignes and not {"Country", "Date", "Home", "Away"} <= set(lignes[0]):
+        raise ValueError("colonnes inattendues : " + ", ".join(map(str, lignes[0])))
+    connues = {nom: id_ for id_, nom in sql("SELECT id, nom FROM ia_equipes").fetchall()}
+    maintenant = f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%MZ}"
+    equipes, matchs = {}, {}
+    for l in lignes:
+        if l.get("Country") == "Romania" and l.get("Date"):
+            m = match_roumain({**l, "HG": "", "AG": ""}, connues, equipes)
+            if m["coup_envoi"] > maintenant:
+                matchs[m["id"]] = m
+    if matchs:  # on remplace les anciens matchs à venir (reports, changements)
+        sql("DELETE FROM ia_matchs WHERE ligue=? AND termine=0", ("rou.1",))
+        upsert("ia_equipes", list(equipes.values()))
+        upsert("ia_matchs", list(matchs.values()))
+        db.commit()
+    print(f"rou.1 à venir: {len(matchs)} matchs" + ("  <-- AUCUN dans le fichier" if not matchs else ""), flush=True)
 
 if __name__ == "__main__":
     creer_tables()
     echecs = []
     taches = [(l, lambda l=l: collecter(l)) for l in AFFICHEES + SOUTIEN + A_TESTER]
     taches.append(("rou.1", collecter_roumanie))  # après l'Europe, pour relier les noms
+    taches.append(("rou.1 à venir", collecter_roumanie_a_venir))
     for ligue, tache in taches:
         try:
             tache()
         except Exception as e:
             db.rollback()
-            if ligue not in A_TESTER:
+            if ligue not in A_TESTER + ["rou.1 à venir"]:
                 echecs.append(ligue)
             print(f"{ligue}: ECHEC ({type(e).__name__}: {e})", flush=True)
     if echecs:

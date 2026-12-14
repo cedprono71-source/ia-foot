@@ -10,6 +10,7 @@ AFFICHEES = [
              "tur.1", "aut.1", "gre.1", "den.1", "nor.1", "swe.1", "sui.1",
              "cyp.1", "uefa.champions", "uefa.europa", "uefa.europa.conf", "ksa.1", "aus.1", "usa.1",
              "mex.1", "bra.1", "arg.1", "col.1", "jpn.1", "chn.1", "rsa.1",
+             "rou.1",  # source football-data.co.uk, pas ESPN
 ]
 A_TESTER = []  # ligues à essayer : un échec ne bloque pas
 SOUTIEN = []  # tout est affiché
@@ -173,7 +174,7 @@ def collecter_roumanie_a_venir():
 if __name__ == "__main__":
     creer_tables()
     echecs = []
-    taches = [(l, lambda l=l: collecter(l)) for l in AFFICHEES + SOUTIEN + A_TESTER]
+    taches = [(l, lambda l=l: collecter(l)) for l in AFFICHEES + SOUTIEN + A_TESTER if l != "rou.1"]
     taches.append(("rou.1", collecter_roumanie))  # après l'Europe, pour relier les noms
     taches.append(("rou.1 à venir", collecter_roumanie_a_venir))
     for ligue, tache in taches:

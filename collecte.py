@@ -1,6 +1,7 @@
 """Collecte ESPN -> base (Postgres si DATABASE_URL, sinon SQLite). Aucune cote."""
-import os, sys, time, sqlite3
-from datetime import date, timedelta
+import csv, io, os, sys, time, sqlite3
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import requests
 
 AFFICHEES = [
@@ -10,8 +11,11 @@ AFFICHEES = [
              "cyp.1", "uefa.champions", "uefa.europa", "uefa.europa.conf", "ksa.1", "aus.1", "usa.1",
              "mex.1", "bra.1", "arg.1", "col.1", "jpn.1", "chn.1", "rsa.1",
 ]
+A_TESTER = ["ukr.1", "aze.1"]  # couverture ESPN à vérifier : un échec ne bloque pas
 SOUTIEN = []  # tout est affiché
 URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/{}/scoreboard"
+URL_ROUMANIE = "https://www.football-data.co.uk/new/ROU.csv"  # historique seulement
+ALIAS_ROUMANIE = {}  # nom dans le CSV -> nom ESPN, ex. {"U. Craiova": "Universitatea Craiova"}
 HISTORIQUE_JOURS, MAJ_JOURS, A_VENIR_JOURS = 4 * 365, 21, 14
 
 PG = os.getenv("DATABASE_URL")
@@ -94,15 +98,53 @@ def collecter(ligue):
     db.commit()  # validé seulement si toute la ligue a réussi
     print(f"{ligue}: {total} matchs" + ("  <-- AUCUN, à vérifier" if not total else ""), flush=True)
 
+def collecter_roumanie():
+    r = requests.get(URL_ROUMANIE, timeout=30)
+    r.raise_for_status()
+    texte = r.content.decode("utf-8-sig", errors="replace")
+    connues = {nom: id_ for id_, nom in sql("SELECT id, nom FROM ia_equipes").fetchall()}
+    debut = date.today() - timedelta(days=HISTORIQUE_JOURS)
+    equipes, matchs, dernier = {}, {}, None
+    for l in csv.DictReader(io.StringIO(texte)):
+        if not (l.get("Date") and l.get("HG") and l.get("AG")):
+            continue
+        quand = datetime.strptime(f"{l['Date']} {l.get('Time') or '12:00'}", "%d/%m/%Y %H:%M")
+        if quand.date() < debut:
+            continue
+        ids = []
+        for brut in (l["Home"].strip(), l["Away"].strip()):
+            nom = ALIAS_ROUMANIE.get(brut, brut)
+            id_ = connues.get(nom, "fd:" + nom)
+            equipes[id_] = {"id": id_, "nom": nom}
+            ids.append(id_)
+        utc = quand.replace(tzinfo=ZoneInfo("Europe/London")).astimezone(timezone.utc)
+        cle = f"rou-{quand:%Y%m%d}-{l['Home'].strip()}-{l['Away'].strip()}"
+        matchs[cle] = {
+            "id": cle, "ligue": "rou.1", "coup_envoi": f"{utc:%Y-%m-%dT%H:%MZ}",
+            "dom_id": ids[0], "ext_id": ids[1],
+            "buts_dom": int(float(l["HG"])), "buts_ext": int(float(l["AG"])),
+            "statut": "STATUS_FULL_TIME", "termine": 1, "neutre": 0}
+        dernier = max(dernier or quand, quand)
+    if not matchs:
+        raise ValueError("CSV vide ou colonnes inattendues")
+    upsert("ia_equipes", list(equipes.values()))
+    upsert("ia_matchs", list(matchs.values()))
+    db.commit()
+    print(f"rou.1: {len(matchs)} matchs, dernier le {dernier:%d/%m/%Y}", flush=True)
+    print("rou.1 équipes :", ", ".join(sorted(e["nom"] for e in equipes.values())), flush=True)
+
 if __name__ == "__main__":
     creer_tables()
     echecs = []
-    for ligue in AFFICHEES + SOUTIEN:
+    taches = [(l, lambda l=l: collecter(l)) for l in AFFICHEES + SOUTIEN + A_TESTER]
+    taches.append(("rou.1", collecter_roumanie))  # après l'Europe, pour relier les noms
+    for ligue, tache in taches:
         try:
-            collecter(ligue)
+            tache()
         except Exception as e:
             db.rollback()
-            echecs.append(ligue)
+            if ligue not in A_TESTER:
+                echecs.append(ligue)
             print(f"{ligue}: ECHEC ({type(e).__name__}: {e})", flush=True)
     if echecs:
         sys.exit("Ligues en échec : " + ", ".join(echecs))
